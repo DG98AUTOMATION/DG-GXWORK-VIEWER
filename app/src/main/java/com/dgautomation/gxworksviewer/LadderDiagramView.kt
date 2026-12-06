@@ -136,6 +136,22 @@ class LadderDiagramView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         c.drawColor(Color.WHITE)
+        // GX Works2 editor ruler: numbered ladder columns above the programming grid.
+        val rulerPaint = Paint(3).apply { color = Color.rgb(125, 139, 153); textSize = 15f }
+        val rulerLine = Paint(3).apply { color = Color.rgb(190, 199, 208); strokeWidth = 1f }
+        c.drawRect(0f, 0f, width.toFloat(), 70f, Paint().apply { color = Color.rgb(246, 248, 250) })
+        val gridLeft = leftRail
+        val gridRight = max(width.toFloat(), contentWidth)
+        val cell = 92f
+        var gridX = gridLeft
+        var column = 1
+        while (gridX < gridRight) {
+            c.drawLine(gridX, 24f, gridX, height.toFloat(), rulerLine)
+            c.drawText(column.toString(), gridX + 8f, 18f, rulerPaint)
+            gridX += cell
+            column++
+        }
+        c.drawLine(gridLeft, 26f, gridRight, 26f, rulerLine)
         if (instructions.isEmpty()) {
             c.drawText("No Ladder instructions loaded", 24f, 48f, title)
             return
@@ -163,7 +179,7 @@ class LadderDiagramView(context: Context) : View(context) {
             val comment = (rung.branches.flatten() + listOfNotNull(rung.output))
                 .firstOrNull { it.comment.isNotBlank() }?.comment.orEmpty()
             c.drawLine(18f, rowTop + rowHeight - 5f, right, rowTop + rowHeight - 5f, block)
-            c.drawText(String.format("%03d", index + 1), 22f, center + 5f, labelText)
+            c.drawText(rung.step.ifBlank { index.toString() }, 22f, center + 5f, labelText)
             if (comment.isNotBlank()) c.drawText(fit(comment, leftRail, coilX - 90f), leftRail, rowTop + 17f, commentText)
             c.drawLine(leftRail, branchYs.first() - 22f, leftRail, branchYs.last() + 22f, wire)
             c.drawLine(right, branchYs.first() - 22f, right, branchYs.last() + 22f, wire)
