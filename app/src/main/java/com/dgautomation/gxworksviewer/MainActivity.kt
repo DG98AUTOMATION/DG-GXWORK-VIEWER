@@ -147,7 +147,7 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
         }
         list.addView(TextView(this).apply {
-            text = "GX WORKS PROJECT\\nPROJECT: ${project.name}\\nCPU: ${project.cpu}\\nPROGRAMS: ${project.programs.size}"
+            text = "GX WORKS PROJECT\nPROJECT: ${project.name}\nCPU: ${project.cpu}\nPROGRAMS: ${project.programs.size}"
             setTextColor(Color.WHITE)
             textSize = 15f
             setLineSpacing(5f, 1f)
@@ -178,7 +178,7 @@ class MainActivity : Activity() {
                     showLadder()
                 } catch (e: Exception) {
                     status.text = "GXW LADDER DECODE ERROR"
-                    showText("Could not decode native Ladder for ${item.name}.\\n\\n${e.message ?: "Unknown format error"}")
+                    showText("Could not decode native Ladder for ${item.name}.\n\n${e.message ?: "Unknown format error"}")
                 }
             }, LinearLayout.LayoutParams(-1, 48))
             row.addView(makeButton("VIEW DECODED INSTRUCTIONS") {
@@ -204,12 +204,6 @@ class MainActivity : Activity() {
 
     private fun showInstructionList() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        gxwProject?.let { project ->
-            val out = StringBuilder("PROJECT: " + project.name + "\nCPU: " + project.cpu + "\n\nPROGRAMS\n")
-            project.programs.forEach { out.append("• ").append(it.name.removeSuffix(".Program.pou")).append("  (").append(it.size).append(" bytes)\n") }
-            showText(out.toString())
-            return
-        }
         if (parsed.isEmpty()) {
             showText("No instructions found.\n\nSupported inputs: Mitsubishi GX Works CSV/TXT/LST/IL text exports. Check that the selected file contains instruction-list data.")
             return
