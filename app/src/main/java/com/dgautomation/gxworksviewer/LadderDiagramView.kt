@@ -39,8 +39,9 @@ class LadderDiagramView(context: Context) : View(context) {
     private var lastY = 0f
     private var dragging = false
     private var contentWidth = 1300f
-    private val rungHeight = 132f
     private val leftRail = 92f
+    private val branchPitch = 46f
+    private fun rungHeightFor(rung: Rung): Float = max(132f, 72f + max(1, rung.branches.size) * branchPitch)
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
@@ -66,7 +67,8 @@ class LadderDiagramView(context: Context) : View(context) {
     /** Fit the complete Ladder drawing into the available viewport without clipping. */
     fun fitToView() {
         if (width <= 0 || height <= 0) return
-        val contentHeight = 112f + rungs.size * rungHeight +
+        val ladderHeight = rungs.sumOf { rungHeightFor(it).toDouble() }.toFloat()
+        val contentHeight = 112f + ladderHeight +
             if (extras.isEmpty()) 30f else 150f + ((extras.size + 3) / 4) * 78f
         val sx = (width - 24f) / contentWidth
         val sy = (height - 24f) / contentHeight
@@ -126,7 +128,7 @@ class LadderDiagramView(context: Context) : View(context) {
         rungs = built
         extras = other
         val maxContacts = rungs.maxOfOrNull { r -> r.branches.maxOfOrNull { it.size } ?: 0 } ?: 0
-        contentWidth = max(1300f, leftRail + 120f + maxContacts * 150f + 330f)
+        contentWidth = max(1120f, leftRail + 150f + maxContacts * 138f + 260f)
         scale = 1f; offsetX = 0f; offsetY = 0f
         invalidate()
     }
@@ -145,51 +147,55 @@ class LadderDiagramView(context: Context) : View(context) {
         c.drawText("${rungs.size} networks    ${instructions.size} instructions", 22f, 53f, labelText)
         if (rungs.isEmpty()) c.drawText("No LD / AND / OR / OUT network found.", 24f, 100f, deviceText)
 
+        var rungTop = 92f
         rungs.forEachIndexed { index, rung ->
-            val top = 92f + index * rungHeight
             val branchCount = max(1, rung.branches.size)
-            val center = top + (branchCount - 1) * 38f / 2f + 15f
+            val rowHeight = rungHeightFor(rung)
+            val rowTop = rungTop
+            val branchYs = (0 until branchCount).map { rowTop + 38f + it * branchPitch }
+            val center = (branchYs.first() + branchYs.last()) / 2f
             val right = contentWidth - 34f
             val coilX = right - 62f
+            val startX = leftRail + 38f
+            val endX = coilX - 48f
+            val maxColumns = max(1, rung.branches.maxOfOrNull { it.size } ?: 0)
+            val columnGap = (endX - startX) / (maxColumns + 1).toFloat()
             val comment = (rung.branches.flatten() + listOfNotNull(rung.output))
                 .firstOrNull { it.comment.isNotBlank() }?.comment.orEmpty()
-
+            c.drawLine(18f, rowTop + rowHeight - 5f, right, rowTop + rowHeight - 5f, block)
             c.drawText(String.format("%03d", index + 1), 22f, center + 5f, labelText)
-            if (comment.isNotBlank()) {
-                c.drawText(fit(comment, 100f, coilX - 100f), leftRail, top - 12f, commentText)
-            }
-            c.drawLine(leftRail, top - 5f, leftRail, top + (branchCount - 1) * 38f + 35f, wire)
-            c.drawLine(right, top - 5f, right, top + (branchCount - 1) * 38f + 35f, wire)
+            if (comment.isNotBlank()) c.drawText(fit(comment, leftRail, coilX - 90f), leftRail, rowTop + 17f, commentText)
+            c.drawLine(leftRail, branchYs.first() - 22f, leftRail, branchYs.last() + 22f, wire)
+            c.drawLine(right, branchYs.first() - 22f, right, branchYs.last() + 22f, wire)
             rung.branches.forEachIndexed { branchIndex, branch ->
-                val y = top + branchIndex * 38f + 15f
-                val start = leftRail + 35f
-                val end = coilX - 42f
-                c.drawLine(leftRail, y, start, y, wire)
-                if (branch.isEmpty()) c.drawLine(start, y, end, y, wire)
-                else {
-                    val gap = max(96f, (end - start) / (branch.size + 1))
-                    branch.forEachIndexed { contactIndex, ins ->
-                        val x = start + gap * (contactIndex + 1)
-                        c.drawLine(if (contactIndex == 0) start else x - gap / 2f, y, x - 15f, y, wire)
-                        drawContact(c, x, y, ins)
-                        c.drawLine(x + 15f, y, if (contactIndex == branch.lastIndex) end else x + gap / 2f, y, wire)
-                    }
-                    c.drawLine(start + gap * branch.size, y, end, y, wire)
+                val y = branchYs[branchIndex]
+                c.drawLine(leftRail, y, startX, y, wire)
+                branch.forEachIndexed { contactIndex, ins ->
+                    val x = startX + columnGap * (contactIndex + 1)
+                    val leftEdge = x - 17f
+                    val rightEdge = x + 17f
+                    val previousEdge = if (contactIndex == 0) startX else startX + columnGap * contactIndex + 17f
+                    c.drawLine(previousEdge, y, leftEdge, y, wire)
+                    drawContact(c, x, y, ins)
+                    c.drawLine(rightEdge, y, if (contactIndex == branch.lastIndex) endX else startX + columnGap * (contactIndex + 2) - 17f, y, wire)
                 }
-                c.drawLine(start, y, start, center, wire)
-                c.drawLine(end, y, end, center, wire)
+                val lastX = if (branch.isEmpty()) startX else startX + columnGap * branch.size + 17f
+                c.drawLine(lastX, y, endX, y, wire)
+                c.drawLine(startX, y, startX, center, wire)
+                c.drawLine(endX, y, endX, center, wire)
             }
-            c.drawLine(coilX - 42f, center, coilX - 22f, center, wire)
+            c.drawLine(endX, center, coilX - 23f, center, wire)
             rung.output?.let { drawCoil(c, coilX, center, it) } ?: run {
                 c.drawRect(coilX - 18f, center - 19f, coilX + 18f, center + 19f, block)
-                c.drawText("—", coilX - 8f, center + 5f, labelText)
+                c.drawText("?", coilX - 5f, center + 5f, labelText)
             }
-            c.drawLine(coilX + 22f, center, right, center, wire)
-            c.drawText("Step ${rung.step}", leftRail, top + (branchCount - 1) * 38f + 48f, labelText)
+            c.drawLine(coilX + 23f, center, right, center, wire)
+            c.drawText("Step ${rung.step}", leftRail, rowTop + rowHeight - 13f, labelText)
+            rungTop += rowHeight
         }
 
         if (extras.isNotEmpty()) {
-            val y0 = 110f + rungs.size * rungHeight
+            val y0 = 110f + rungs.sumOf { rungHeightFor(it).toDouble() }.toFloat()
             c.drawText("INSTRUCTION / FUNCTION BLOCKS", 22f, y0, title)
             extras.forEachIndexed { i, ins ->
                 val x = 22f + (i % 4) * 285f
