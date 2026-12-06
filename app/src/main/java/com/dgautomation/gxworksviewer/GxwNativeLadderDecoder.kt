@@ -48,7 +48,7 @@ object GxwNativeLadderDecoder {
         val expected = raw.size - payload - 29
         val a = u32(raw, payload + 1)
         val b = u32(raw, payload + 5)
-        require(a == b && a == expected) { "GXW Ladder source length fields do not match" }
+        require(a == b && a == expected.toLong()) { "GXW Ladder source length fields do not match" }
         val prefix = raw.copyOfRange(payload + 9, payload + 25)
         require(prefix.contentEquals(hex("010000000c00000000000000ffffffff")) ||
                 prefix.contentEquals(hex("000000000c00000000000000ffffffff"))) {
@@ -87,7 +87,7 @@ object GxwNativeLadderDecoder {
 
     private fun decodeOperands(tokens: List<ByteArray>): List<String> {
         val result = ArrayList<String>()
-        val modifiers = ArrayList<Pair<Int, Int>>()
+        val modifiers = ArrayList<Pair<Int, Long>>()
         tokens.forEach { token ->
             val code = token[1].toInt() and 0xFF
             val value = token.copyOfRange(2, token.size - 1)
