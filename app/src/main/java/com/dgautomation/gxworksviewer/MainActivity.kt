@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private var ladderView: LadderDiagramView? = null
     private var parsed: List<PlcInstruction> = emptyList()
     private var currentFile = "No file"
+    private var gxwProject: GxwProject? = null
     private val bg = Color.rgb(15, 23, 42)
     private val panel = Color.rgb(30, 41, 59)
     private val cyan = Color.rgb(34, 211, 238)
@@ -114,7 +115,17 @@ class MainActivity : Activity() {
         try {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: throw IllegalStateException("Cannot read selected file")
-            if (bytes.size > 10 * 1024 * 1024) throw IllegalArgumentException("File exceeds 10 MB limit")
+            if (bytes.size > 30 * 1024 * 1024) throw IllegalArgumentException("File exceeds 30 MB limit")
+            currentFile = uri.lastPathSegment ?: "PLC project"
+            if (bytes.size >= 8 && bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte() &&
+                bytes[2] == 0x11.toByte() && bytes[3] == 0xE0.toByte()) {
+                gxwProject = GxwProjectParser.parse(bytes)
+                parsed = emptyList()
+                status.text = "GXW PROJECT • " + (gxwProject?.programs?.size ?: 0) + " PROGRAMS"
+                showGxwProject()
+                return
+            }
+            gxwProject = null
             parsed = PlcInstructionParser.parse(PlcInstructionParser.decode(bytes))
             currentFile = uri.lastPathSegment ?: "PLC export"
             status.text = "LOADED • ${parsed.size} INSTRUCTIONS"
@@ -125,7 +136,35 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showGxwProject() {
+        val project = gxwProject ?: return
+        val out = StringBuilder()
+        out.append("GX WORKS PROJECT\n")
+            .append("PROJECT: ").append(project.name).append("\n")
+            .append("CPU: ").append(project.cpu).append("\n")
+            .append("CONTAINER DATA: ").append(project.rawProjectData / 1024).append(" KB\n")
+            .append("PROJECT OBJECTS: ").append(project.files.size).append("\n")
+            .append("PROGRAMS: ").append(project.programs.size).append("\n\n")
+            .append("PROGRAM TREE\n")
+        project.programs.forEachIndexed { index, item ->
+            out.append(String.format("%02d", index + 1)).append("  ")
+                .append(item.name.removeSuffix(".Program.pou"))
+                .append("  • ").append(item.size).append(" bytes\n")
+        }
+        out.append("\nPROJECT FILES\n")
+        project.files.forEach { item ->
+            out.append(item.name).append("  (").append(item.size).append(" bytes)\n")
+        }
+        showText(out.toString())
+    }
+
     private fun showInstructionList() {
+        gxwProject?.let { project ->
+            val out = StringBuilder("PROJECT: " + project.name + "\nCPU: " + project.cpu + "\n\nPROGRAMS\n")
+            project.programs.forEach { out.append("• ").append(it.name.removeSuffix(".Program.pou")).append("  (").append(it.size).append(" bytes)\n") }
+            showText(out.toString())
+            return
+        }
         if (parsed.isEmpty()) {
             showText("No instructions found.\n\nSupported inputs: Mitsubishi GX Works CSV/TXT/LST/IL text exports. Check that the selected file contains instruction-list data.")
             return
@@ -143,6 +182,10 @@ class MainActivity : Activity() {
     }
 
     private fun showLadder() {
+        if (gxwProject != null && parsed.isEmpty()) {
+            showText("GXW project structure is recognized.\n\nThe native POU/Ladder instruction decoder is the next implementation stage. The project contains program objects, but the binary instruction records are not yet translated into a verified Ladder diagram.")
+            return
+        }
         if (parsed.isEmpty()) {
             showText("Open a CSV/TXT/LST/IL export first to create a Ladder diagram.")
             return
