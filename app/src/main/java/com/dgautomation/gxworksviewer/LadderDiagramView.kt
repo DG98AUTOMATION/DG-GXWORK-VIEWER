@@ -24,6 +24,7 @@ class LadderDiagramView(context: Context) : View(context) {
     private var instructions = emptyList<PlcInstruction>()
     private var rungs = emptyList<Rung>()
     private var extras = emptyList<PlcInstruction>()
+    private var previousNetwork = emptyList<List<PlcInstruction>>()
     private var scale = 1f
     private var offsetX = 0f
     private var offsetY = 0f
@@ -59,6 +60,7 @@ class LadderDiagramView(context: Context) : View(context) {
         val built = mutableListOf<Rung>()
         val other = mutableListOf<PlcInstruction>()
         var current: Rung? = null
+        previousNetwork = emptyList()
         value.forEach { ins ->
             val op = ins.mnemonic.uppercase()
             when {
@@ -76,8 +78,17 @@ class LadderDiagramView(context: Context) : View(context) {
                     current!!.branches.last().add(ins)
                 }
                 op in outputs -> {
-                    if (current == null) current = Rung(step = ins.step)
-                    current!!.output = ins; built.add(current!!); current = null
+                    if (current == null) {
+                        current = Rung(step = ins.step)
+                        if (previousNetwork.isNotEmpty()) {
+                            current!!.branches.clear()
+                            current!!.branches.addAll(previousNetwork.map { it.toMutableList() })
+                        }
+                    }
+                    current!!.output = ins
+                    built.add(current!!)
+                    previousNetwork = current!!.branches.map { it.toList() }
+                    current = null
                 }
                 op in structural -> other.add(ins)
                 op in contacts -> {
