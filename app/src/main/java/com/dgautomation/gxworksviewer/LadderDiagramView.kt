@@ -9,7 +9,8 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import kotlin.math.max\nimport kotlin.math.min
+import kotlin.math.max
+import kotlin.math.min
 
 /** GX Works2-inspired bright Ladder canvas with rung/device comments. */
 class LadderDiagramView(context: Context) : View(context) {
