@@ -62,16 +62,16 @@ class LadderDiagramView(context: Context) : View(context) {
         value.forEach { ins ->
             val op = ins.mnemonic.uppercase()
             when {
-                op in setOf("LD","LDI","LDP","LDF") -> {
+                op in setOf("LD","LDI","LDP","LDF","LDPI","LDFI") -> {
                     if (current != null) built.add(current!!)
                     current = Rung(step = ins.step)
                     current!!.branches[0].add(ins)
                 }
-                op in setOf("OR","ORI","ORP","ORF") -> {
+                op in setOf("OR","ORI","ORP","ORF","ORPI","ORFI") -> {
                     if (current == null) current = Rung(step = ins.step)
                     current!!.branches.add(mutableListOf(ins))
                 }
-                op in setOf("AND","ANI","ANDP","ANDF") -> {
+                op in setOf("AND","ANI","ANDP","ANDF","ANDPI","ANDFI") -> {
                     if (current == null) current = Rung(step = ins.step)
                     current!!.branches.last().add(ins)
                 }
