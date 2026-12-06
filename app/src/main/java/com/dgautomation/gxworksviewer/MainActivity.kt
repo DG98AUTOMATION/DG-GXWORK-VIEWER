@@ -5,7 +5,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -14,6 +16,8 @@ import android.net.Uri
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var workspace: TextView
+    private lateinit var contentArea: FrameLayout
+    private var ladderView: LadderDiagramView? = null
     private var parsed: List<PlcInstruction> = emptyList()
     private var currentFile = "No file"
     private val bg = Color.rgb(15, 23, 42)
@@ -50,8 +54,8 @@ class MainActivity : Activity() {
         root.addView(status)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(makeButton("OPEN FILE") { openFile() }, LinearLayout.LayoutParams(0, 50, 1f).apply { marginEnd = 5 })
-        actions.addView(makeButton("INSTRUCTION LIST") { showInstructionList() }, LinearLayout.LayoutParams(0, 50, 1f).apply { marginStart = 5; marginEnd = 5 })
-        actions.addView(makeButton("LADDER") { showLadderText() }, LinearLayout.LayoutParams(0, 50, 1f).apply { marginStart = 5 })
+        actions.addView(makeButton("INSTRUCTIONS") { showInstructionList() }, LinearLayout.LayoutParams(0, 50, 1f).apply { marginStart = 5; marginEnd = 5 })
+        actions.addView(makeButton("LADDER") { showLadder() }, LinearLayout.LayoutParams(0, 50, 1f).apply { marginStart = 5 })
         root.addView(actions)
         root.addView(TextView(this).apply {
             text = "PROGRAM WORKSPACE"
@@ -59,17 +63,18 @@ class MainActivity : Activity() {
             textSize = 12f
             setPadding(4, 14, 4, 8)
         })
-        val scroll = ScrollView(this)
+        contentArea = FrameLayout(this).apply { setBackgroundColor(panel) }
         workspace = TextView(this).apply {
-            text = "No PLC program opened.\n\n1. Export the PLC program from Mitsubishi GX Works as CSV, TXT, LST or IL.\n2. Tap OPEN FILE and select the exported file.\n3. View parsed instructions or the basic Ladder preview.\n\nNative .GXW/.GX3 project decoding is not implemented yet."
+            text = "No PLC program opened.\n\n1. Export the PLC program from Mitsubishi GX Works as CSV, TXT, LST or IL.\n2. Tap OPEN FILE and select the exported file.\n3. View the instruction list or Ladder diagram.\n\nNative .GXW/.GX3 project decoding is not implemented yet."
             setTextColor(Color.LTGRAY)
             textSize = 14f
             setLineSpacing(5f, 1f)
             setPadding(14, 14, 14, 18)
             setBackgroundColor(panel)
         }
-        scroll.addView(workspace)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val scroll = ScrollView(this).apply { addView(workspace) }
+        contentArea.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        root.addView(contentArea, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
@@ -89,6 +94,19 @@ class MainActivity : Activity() {
         startActivityForResult(pick, 100)
     }
 
+    private fun showText(value: String) {
+        contentArea.removeAllViews()
+        workspace = TextView(this).apply {
+            text = value
+            setTextColor(Color.LTGRAY)
+            textSize = 13f
+            setLineSpacing(4f, 1f)
+            setPadding(14, 14, 14, 18)
+            setBackgroundColor(panel)
+        }
+        contentArea.addView(ScrollView(this).apply { addView(workspace) }, FrameLayout.LayoutParams(-1, -1))
+    }
+
     private fun loadUri(uri: Uri) {
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -97,20 +115,19 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: throw IllegalStateException("Cannot read selected file")
             if (bytes.size > 10 * 1024 * 1024) throw IllegalArgumentException("File exceeds 10 MB limit")
-            val source = PlcInstructionParser.decode(bytes)
-            parsed = PlcInstructionParser.parse(source)
+            parsed = PlcInstructionParser.parse(PlcInstructionParser.decode(bytes))
             currentFile = uri.lastPathSegment ?: "PLC export"
             status.text = "LOADED • ${parsed.size} INSTRUCTIONS"
             showInstructionList()
         } catch (e: Exception) {
             status.text = "IMPORT ERROR"
-            workspace.text = "Could not read this file.\n${e.message ?: "Unknown error"}"
+            showText("Could not read this file.\n${e.message ?: "Unknown error"}")
         }
     }
 
     private fun showInstructionList() {
         if (parsed.isEmpty()) {
-            workspace.text = "No instructions found.\n\nSupported inputs: Mitsubishi GX Works CSV/TXT/LST/IL text exports. Check that the selected file contains instruction-list data."
+            showText("No instructions found.\n\nSupported inputs: Mitsubishi GX Works CSV/TXT/LST/IL text exports. Check that the selected file contains instruction-list data.")
             return
         }
         val out = StringBuilder()
@@ -122,28 +139,18 @@ class MainActivity : Activity() {
             out.append(String.format("%-5s %-10s %-18s %s\n",
                 it.step.take(5), it.mnemonic.take(10), it.operands.take(18), it.comment))
         }
-        workspace.text = out.toString()
+        showText(out.toString())
     }
 
-    private fun showLadderText() {
+    private fun showLadder() {
         if (parsed.isEmpty()) {
-            workspace.text = "Open a CSV/TXT/LST/IL export first to create a Ladder preview."
+            showText("Open a CSV/TXT/LST/IL export first to create a Ladder diagram.")
             return
         }
-        val out = StringBuilder("BASIC LADDER PREVIEW\n")
-        out.append("File: ").append(currentFile).append("\n\n")
-        parsed.filter { it.mnemonic in PlcInstructionParser.LADDER_MNEMONICS }.forEach { ins ->
-            val symbol = when (ins.mnemonic) {
-                "OUT", "OUTI" -> "( ").also { }
-                "SET" -> "(S)"
-                "RST" -> "(R)"
-                "LDI", "ANI", "ORI" -> "[/]"
-                else -> "[ ]"
-            }
-            out.append(String.format("%-5s |----%s %s ----|\n", ins.step, symbol, ins.operands))
-        }
-        out.append("\nPreview only: complex branches, timers, counters and function blocks need a full logic renderer.")
-        workspace.text = out.toString()
+        contentArea.removeAllViews()
+        ladderView = LadderDiagramView(this).apply { setInstructions(parsed) }
+        contentArea.addView(ladderView, FrameLayout.LayoutParams(-1, -1))
+        status.text = "LADDER PREVIEW • PINCH TO ZOOM • DRAG TO PAN"
     }
 
     private fun receiveFile(intent: Intent?) {
