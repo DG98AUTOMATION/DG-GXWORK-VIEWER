@@ -137,7 +137,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showGxwProject() {\n        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private fun showGxwProject() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         val project = gxwProject ?: return
         val out = StringBuilder()
         out.append("GX WORKS PROJECT\n")
@@ -159,7 +160,8 @@ class MainActivity : Activity() {
         showText(out.toString())
     }
 
-    private fun showInstructionList() {\n        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private fun showInstructionList() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         gxwProject?.let { project ->
             val out = StringBuilder("PROJECT: " + project.name + "\nCPU: " + project.cpu + "\n\nPROGRAMS\n")
             project.programs.forEach { out.append("• ").append(it.name.removeSuffix(".Program.pou")).append("  (").append(it.size).append(" bytes)\n") }
@@ -182,7 +184,8 @@ class MainActivity : Activity() {
         showText(out.toString())
     }
 
-    private fun showLadder() {\n        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    private fun showLadder() {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         if (gxwProject != null && parsed.isEmpty()) {
             showText("GXW project structure is recognized.\n\nThe native POU/Ladder instruction decoder is the next implementation stage. The project contains program objects, but the binary instruction records are not yet translated into a verified Ladder diagram.")
             return
