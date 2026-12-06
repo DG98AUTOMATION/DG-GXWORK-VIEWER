@@ -53,7 +53,7 @@ class LadderDiagramView(context: Context) : View(context) {
 
     fun setInstructions(value: List<PlcInstruction>) {
         instructions = value
-        val contacts = setOf("LD","LDI","LDP","LDF","AND","ANI","ANDP","ANDF","OR","ORI","ORP","ORF")
+        val contacts = setOf("LD","LDI","LDP","LDF","LDPI","LDFI","AND","ANI","ANDP","ANDF","ANDPI","ANDFI","OR","ORI","ORP","ORF","ORPI","ORFI")
         val outputs = setOf("OUT","OUTI","SET","RST")
         val structural = setOf("ANB","ORB","MPS","MRD","MPP","INV")
         val built = mutableListOf<Rung>()
@@ -159,7 +159,7 @@ class LadderDiagramView(context: Context) : View(context) {
         val op=ins.mnemonic.uppercase()
         c.drawLine(x-13f,y-18f,x-13f,y+18f,contact)
         c.drawLine(x+13f,y-18f,x+13f,y+18f,contact)
-        if(op in setOf("LDI","ANI","ORI")) c.drawLine(x-19f,y+22f,x+19f,y-22f,contact)
+        if(op in setOf("LDI","ANI","ORI","LDFI","ANDFI","ORFI")) c.drawLine(x-19f,y+22f,x+19f,y-22f,contact)
         val device=ins.operands.ifBlank{"?"}.take(18)
         c.drawText(device,x-text.measureText(device)/2f,y-30f,text)
         c.drawText(if(op in setOf("LDP","LDF","ANDP","ANDF","ORP","ORF")) "${op}*" else op,x-24f,y+42f,small)
