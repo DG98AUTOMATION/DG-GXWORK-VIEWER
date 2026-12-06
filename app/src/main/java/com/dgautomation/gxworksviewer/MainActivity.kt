@@ -140,24 +140,66 @@ class MainActivity : Activity() {
     private fun showGxwProject() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         val project = gxwProject ?: return
-        val out = StringBuilder()
-        out.append("GX WORKS PROJECT\n")
-            .append("PROJECT: ").append(project.name).append("\n")
-            .append("CPU: ").append(project.cpu).append("\n")
-            .append("CONTAINER DATA: ").append(project.rawProjectData / 1024).append(" KB\n")
-            .append("PROJECT OBJECTS: ").append(project.files.size).append("\n")
-            .append("PROGRAMS: ").append(project.programs.size).append("\n\n")
-            .append("PROGRAM TREE\n")
+        contentArea.removeAllViews()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 14, 14, 18)
+            setBackgroundColor(panel)
+        }
+        list.addView(TextView(this).apply {
+            text = "GX WORKS PROJECT\\nPROJECT: ${project.name}\\nCPU: ${project.cpu}\\nPROGRAMS: ${project.programs.size}"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setLineSpacing(5f, 1f)
+            setPadding(2, 2, 2, 16)
+        })
+        list.addView(TextView(this).apply {
+            text = "SELECT A PROGRAM TO OPEN ITS NATIVE LADDER"
+            setTextColor(cyan)
+            textSize = 12f
+            setPadding(2, 8, 2, 10)
+        })
         project.programs.forEachIndexed { index, item ->
-            out.append(String.format("%02d", index + 1)).append("  ")
-                .append(item.name.removeSuffix(".Program.pou"))
-                .append("  • ").append(item.size).append(" bytes\n")
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 4, 0, 8)
+            }
+            row.addView(TextView(this).apply {
+                text = "${index + 1}. ${item.name.removeSuffix(".Program.pou")}  •  ${item.size} bytes"
+                setTextColor(Color.LTGRAY)
+                textSize = 13f
+                setPadding(2, 4, 2, 5)
+            })
+            row.addView(makeButton("OPEN LADDER  •  ${item.name.removeSuffix(".Program.pou")}") {
+                try {
+                    parsed = GxwNativeLadderDecoder.decode(item.data)
+                    currentFile = item.name
+                    status.text = "GXW LADDER • ${item.name.removeSuffix(".Program.pou")} • ${parsed.size} RECORDS"
+                    showLadder()
+                } catch (e: Exception) {
+                    status.text = "GXW LADDER DECODE ERROR"
+                    showText("Could not decode native Ladder for ${item.name}.\\n\\n${e.message ?: "Unknown format error"}")
+                }
+            }, LinearLayout.LayoutParams(-1, 48))
+            row.addView(makeButton("VIEW DECODED INSTRUCTIONS") {
+                try {
+                    parsed = GxwNativeLadderDecoder.decode(item.data)
+                    currentFile = item.name
+                    status.text = "GXW PROGRAM • ${parsed.size} RECORDS"
+                    showInstructionList()
+                } catch (e: Exception) {
+                    showText("Could not decode native program: ${e.message ?: "Unknown format error"}")
+                }
+            }, LinearLayout.LayoutParams(-1, 44))
+            list.addView(row)
         }
-        out.append("\nPROJECT FILES\n")
-        project.files.forEach { item ->
-            out.append(item.name).append("  (").append(item.size).append(" bytes)\n")
-        }
-        showText(out.toString())
+        list.addView(TextView(this).apply {
+            text = "PROJECT OBJECTS: ${project.files.size}  •  CONTAINER DATA: ${project.rawProjectData / 1024} KB"
+            setTextColor(Color.GRAY)
+            textSize = 11f
+            setPadding(2, 14, 2, 6)
+        })
+        contentArea.addView(ScrollView(this).apply { addView(list) }, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun showInstructionList() {
