@@ -61,6 +61,41 @@ class MainActivity : Activity() {
             addView(makeButton("−") { ladderView?.zoomOut() }, LinearLayout.LayoutParams(42, 34).apply { leftMargin = 4 })
             addView(makeButton("+") { ladderView?.zoomIn() }, LinearLayout.LayoutParams(42, 34).apply { leftMargin = 4 })
         })
+        // GX Works2 desktop-style menu bar.
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(5, 0, 5, 0)
+            setBackgroundColor(Color.rgb(238, 241, 245))
+            listOf("Project", "Edit", "Find/Replace", "Compile", "View", "Online", "Debug", "Diagnostics", "Tool", "Window", "Help").forEach { name ->
+                addView(TextView(this@MainActivity).apply {
+                    text = name
+                    textSize = 10f
+                    setTextColor(Color.rgb(35, 45, 58))
+                    setPadding(7, 7, 7, 7)
+                })
+            }
+        })
+        // Compact command strip following the GX Works2 toolbar hierarchy.
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(Color.rgb(226, 231, 237))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(4, 3, 4, 3)
+                listOf("New", "Open", "Save", "Cut", "Copy", "Paste", "Undo", "Redo", "Read", "Write", "Monitor", "Zoom +", "Zoom −", "Fit").forEach { name ->
+                    addView(TextView(this@MainActivity).apply {
+                        text = name
+                        textSize = 10f
+                        setTextColor(Color.rgb(35, 55, 75))
+                        gravity = Gravity.CENTER
+                        setPadding(9, 7, 9, 7)
+                        setBackgroundColor(Color.rgb(245, 247, 249))
+                    }, LinearLayout.LayoutParams(-2, 32).apply { rightMargin = 3 })
+                }
+            })
+        })
         status = TextView(this).apply {
             text = "READY  •  OPEN GX WORKS PROJECT"
             setTextColor(Color.rgb(35, 55, 75)); textSize = 10f
@@ -105,6 +140,24 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams(-1, -1))
         workArea.addView(contentArea, LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(workArea, LinearLayout.LayoutParams(-1, 0, 1f))
+        // GX Works2-style docked lower pane.
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(239, 242, 246))
+            addView(View(this@MainActivity).apply { setBackgroundColor(Color.rgb(155, 164, 174)) },
+                LinearLayout.LayoutParams(-1, 1))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                listOf("Cross Reference", "Find", "Output", "Compile Result").forEach { tab ->
+                    addView(TextView(this@MainActivity).apply {
+                        text = tab
+                        textSize = 9.5f
+                        setTextColor(Color.rgb(45, 60, 78))
+                        setPadding(10, 5, 10, 5)
+                    })
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, 27))
         root.addView(status)
         setContentView(root)
     }
