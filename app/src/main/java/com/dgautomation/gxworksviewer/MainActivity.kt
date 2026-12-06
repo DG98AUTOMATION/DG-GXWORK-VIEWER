@@ -56,7 +56,10 @@ class MainActivity : Activity() {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, 42, 1f))
-            addView(makeButton("OPEN") { openFile() }, LinearLayout.LayoutParams(76, 34))
+            addView(makeButton("OPEN") { openFile() }, LinearLayout.LayoutParams(66, 34))
+            addView(makeButton("FIT") { ladderView?.fitToView() }, LinearLayout.LayoutParams(54, 34).apply { leftMargin = 4 })
+            addView(makeButton("−") { ladderView?.zoomOut() }, LinearLayout.LayoutParams(42, 34).apply { leftMargin = 4 })
+            addView(makeButton("+") { ladderView?.zoomIn() }, LinearLayout.LayoutParams(42, 34).apply { leftMargin = 4 })
         })
         status = TextView(this).apply {
             text = "READY  •  OPEN GX WORKS PROJECT"
