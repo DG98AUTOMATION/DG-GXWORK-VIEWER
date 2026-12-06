@@ -2,8 +2,8 @@ package com.dgautomation.gxworksviewer
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import javax.xml.parsers.DocumentBuilderFactory
-import org.w3c.dom.Element
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 
 data class GxwProjectFile(val id: Int, val name: String, val size: Int, val extension: String)
@@ -154,19 +154,47 @@ object GxwProjectParser {
     }
 
     private fun parseFileIndex(xml: ByteArray, streams: Map<String, ByteArray>): List<GxwProjectFile> {
-        val factory = DocumentBuilderFactory.newInstance()
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        val doc = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml))
-        val nodes = doc.getElementsByTagName("D_Projectdata")
+        // Use Android's native pull parser. DocumentBuilderFactory feature URIs differ
+        // across Android XML implementations and can throw SAXNotRecognizedException.
+        // Disable document declarations so external entities/DOCTYPE are not processed.
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        parser.setInput(ByteArrayInputStream(xml), "UTF-8")
+
         val result = ArrayList<GxwProjectFile>()
-        for (i in 0 until nodes.length) {
-            val el = nodes.item(i) as? Element ?: continue
-            val id = el.getElementsByTagName("iID").item(0)?.textContent?.toIntOrNull() ?: continue
-            val name = el.getElementsByTagName("szName").item(0)?.textContent ?: continue
-            val data = streams[id.toString()]
-            result.add(GxwProjectFile(id, name, data?.size ?: 0, name.substringAfterLast('.', "")))
+        var inProjectData = false
+        var id: Int? = null
+        var name: String? = null
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "D_Projectdata" -> {
+                        inProjectData = true
+                        id = null
+                        name = null
+                    }
+                    "iID" -> if (inProjectData) {
+                        id = parser.nextText().trim().toIntOrNull()
+                    }
+                    "szName" -> if (inProjectData) {
+                        name = parser.nextText().trim()
+                    }
+                }
+                XmlPullParser.END_TAG -> if (parser.name == "D_Projectdata" && inProjectData) {
+                    val itemId = id
+                    val itemName = name
+                    if (itemId != null && !itemName.isNullOrBlank()) {
+                        val data = streams[itemId.toString()]
+                        result.add(GxwProjectFile(
+                            itemId, itemName, data?.size ?: 0,
+                            itemName.substringAfterLast('.', "")
+                        ))
+                    }
+                    inProjectData = false
+                }
+            }
+            event = parser.next()
         }
         return result
     }
