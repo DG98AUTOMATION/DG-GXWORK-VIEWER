@@ -80,7 +80,7 @@ class LadderDiagramView(context: Context) : View(context) {
         }
         is Expr.Parallel -> {
             val sizes = expr.branches.map { expressionSize(it) }
-            Size(max(contactWidth, sizes.maxOfOrNull { it.width } ?: contactWidth),
+            Size((sizes.maxOfOrNull { it.width } ?: contactWidth) + 16f,
                 sizes.sumOf { it.height.toDouble() }.toFloat() + branchGap * max(0, sizes.size - 1))
         }
     }
@@ -261,7 +261,7 @@ class LadderDiagramView(context: Context) : View(context) {
                     val branchY = y + size.height / 2f
                     c.drawLine(left, branchY, junctionLeft, branchY, wire)
                     drawExpression(c, child, junctionLeft, branchY)
-                    c.drawLine(junctionRight, branchY, left + size.width, branchY, wire)
+                    c.drawLine(junctionLeft + size.width, branchY, junctionRight, branchY, wire)
                     y += size.height + branchGap
                 }
             }
@@ -270,8 +270,10 @@ class LadderDiagramView(context: Context) : View(context) {
 
     private fun drawContact(c: Canvas, x: Float, y: Float, ins: PlcInstruction) {
         val op = ins.mnemonic.uppercase()
+        c.drawLine(left, y, x - 12f, y, wire)
         c.drawLine(x - 12f, y - 17f, x - 12f, y + 17f, symbol)
         c.drawLine(x + 12f, y - 17f, x + 12f, y + 17f, symbol)
+        c.drawLine(x + 12f, y, left + contactWidth, y, wire)
         if (op in setOf("LDI","ANI","ORI","LDFI","ANDFI","ORFI")) c.drawLine(x - 19f, y + 20f, x + 19f, y - 20f, symbol)
         c.drawText(ins.operands.ifBlank { "?" }.take(20), x, y - 25f, deviceText)
         c.drawText(op, x - 17f, y + 36f, labelText)
