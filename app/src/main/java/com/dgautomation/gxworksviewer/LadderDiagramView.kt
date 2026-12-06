@@ -11,34 +11,40 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.max
 
-/** Landscape-friendly renderer. Unsupported instructions remain visible as function blocks. */
+/** GX Works2-inspired bright Ladder canvas with rung/device comments. */
 class LadderDiagramView(context: Context) : View(context) {
-    private data class Rung(val branches: MutableList<MutableList<PlcInstruction>> = mutableListOf(mutableListOf()), var output: PlcInstruction? = null, val step: String = "")
-    private val rail = Paint(3).apply { color = Color.rgb(100,116,139); strokeWidth = 3f; style = Paint.Style.STROKE }
-    private val contact = Paint(3).apply { color = Color.rgb(34,211,238); strokeWidth = 3.5f; style = Paint.Style.STROKE }
-    private val coil = Paint(3).apply { color = Color.rgb(74,222,128); strokeWidth = 3.5f; style = Paint.Style.STROKE }
-    private val functionPaint = Paint(3).apply { color = Color.rgb(251,191,36); strokeWidth = 2f; style = Paint.Style.STROKE }
-    private val title = Paint(3).apply { color = Color.WHITE; textSize = 24f }
-    private val text = Paint(3).apply { color = Color.rgb(226,232,240); textSize = 18f }
-    private val small = Paint(3).apply { color = Color.rgb(148,163,184); textSize = 15f }
+    private data class Rung(
+        val branches: MutableList<MutableList<PlcInstruction>> = mutableListOf(mutableListOf()),
+        var output: PlcInstruction? = null,
+        val step: String = ""
+    )
+
+    private val wire = Paint(3).apply { color = Color.rgb(35, 75, 115); strokeWidth = 2.5f; style = Paint.Style.STROKE }
+    private val contact = Paint(3).apply { color = Color.rgb(20, 65, 120); strokeWidth = 2.7f; style = Paint.Style.STROKE }
+    private val coil = Paint(3).apply { color = Color.rgb(20, 65, 120); strokeWidth = 2.7f; style = Paint.Style.STROKE }
+    private val block = Paint(3).apply { color = Color.rgb(90, 105, 120); strokeWidth = 1.8f; style = Paint.Style.STROKE }
+    private val title = Paint(3).apply { color = Color.rgb(25, 45, 65); textSize = 22f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    private val deviceText = Paint(3).apply { color = Color.rgb(20, 35, 55); textSize = 18f }
+    private val labelText = Paint(3).apply { color = Color.rgb(65, 75, 85); textSize = 14f }
+    private val commentText = Paint(3).apply { color = Color.rgb(0, 95, 175); textSize = 15f }
+    private val functionText = Paint(3).apply { color = Color.rgb(35, 45, 55); textSize = 16f }
     private var instructions = emptyList<PlcInstruction>()
     private var rungs = emptyList<Rung>()
     private var extras = emptyList<PlcInstruction>()
-    private var previousNetwork = emptyList<List<PlcInstruction>>()
     private var scale = 1f
     private var offsetX = 0f
     private var offsetY = 0f
     private var lastX = 0f
     private var lastY = 0f
     private var dragging = false
-    private var contentWidth = 1100f
-    private val rungHeight = 154f
-    private val leftRail = 74f
+    private var contentWidth = 1300f
+    private val rungHeight = 132f
+    private val leftRail = 92f
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
             val old = scale
-            scale = (scale * d.scaleFactor).coerceIn(0.35f, 2.8f)
+            scale = (scale * d.scaleFactor).coerceIn(0.35f, 3.2f)
             val ratio = scale / old
             offsetX = d.focusX - (d.focusX - offsetX) * ratio
             offsetY = d.focusY - (d.focusY - offsetY) * ratio
@@ -60,7 +66,7 @@ class LadderDiagramView(context: Context) : View(context) {
         val built = mutableListOf<Rung>()
         val other = mutableListOf<PlcInstruction>()
         var current: Rung? = null
-        previousNetwork = emptyList()
+        var previousNetwork = emptyList<List<PlcInstruction>>()
         value.forEach { ins ->
             val op = ins.mnemonic.uppercase()
             when {
@@ -102,99 +108,133 @@ class LadderDiagramView(context: Context) : View(context) {
         rungs = built
         extras = other
         val maxContacts = rungs.maxOfOrNull { r -> r.branches.maxOfOrNull { it.size } ?: 0 } ?: 0
-        contentWidth = max(1100f, leftRail + 100f + maxContacts * 142f + 300f)
+        contentWidth = max(1300f, leftRail + 120f + maxContacts * 150f + 330f)
         scale = 1f; offsetX = 0f; offsetY = 0f
         invalidate()
     }
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
-        c.drawColor(Color.rgb(15,23,42))
-        if (instructions.isEmpty()) { c.drawText("No instructions loaded",24f,48f,title); return }
+        c.drawColor(Color.WHITE)
+        if (instructions.isEmpty()) {
+            c.drawText("No Ladder instructions loaded", 24f, 48f, title)
+            return
+        }
         c.save()
-        c.translate(offsetX,offsetY); c.scale(scale,scale)
-        c.drawText("LADDER DIAGRAM",24f,34f,title)
-        c.drawText("${rungs.size} rungs • ${instructions.size} instructions • double-tap to reset zoom",24f,61f,small)
-        if (rungs.isEmpty()) c.drawText("No LD/AND/OR/OUT network found in this export.",24f,112f,text)
+        c.translate(offsetX, offsetY)
+        c.scale(scale, scale)
+        c.drawText("LADDER", 22f, 30f, title)
+        c.drawText("${rungs.size} networks    ${instructions.size} instructions", 22f, 53f, labelText)
+        if (rungs.isEmpty()) c.drawText("No LD / AND / OR / OUT network found.", 24f, 100f, deviceText)
 
         rungs.forEachIndexed { index, rung ->
-            val top = 108f + index * rungHeight
-            val count = max(1,rung.branches.size)
-            val center = top + (count-1)*44f/2f
-            val right = contentWidth-40f
-            val coilX = right-58f
-            c.drawText(String.format("%03d",index+1),20f,center+5f,small)
-            c.drawLine(leftRail,top-23f,leftRail,top+(count-1)*44f+23f,rail)
-            c.drawLine(right,top-23f,right,top+(count-1)*44f+23f,rail)
-            rung.branches.forEachIndexed { bi, branch ->
-                val y=top+bi*44f
-                val start=leftRail+35f
-                val end=coilX-42f
-                c.drawLine(leftRail,y,start,y,rail)
-                if (branch.isEmpty()) c.drawLine(start,y,end,y,rail)
+            val top = 92f + index * rungHeight
+            val branchCount = max(1, rung.branches.size)
+            val center = top + (branchCount - 1) * 38f / 2f + 15f
+            val right = contentWidth - 34f
+            val coilX = right - 62f
+            val comment = (rung.branches.flatten() + listOfNotNull(rung.output))
+                .firstOrNull { it.comment.isNotBlank() }?.comment.orEmpty()
+
+            c.drawText(String.format("%03d", index + 1), 22f, center + 5f, labelText)
+            if (comment.isNotBlank()) {
+                c.drawText(fit(comment, 100f, coilX - 100f), leftRail, top - 12f, commentText)
+            }
+            c.drawLine(leftRail, top - 5f, leftRail, top + (branchCount - 1) * 38f + 35f, wire)
+            c.drawLine(right, top - 5f, right, top + (branchCount - 1) * 38f + 35f, wire)
+            rung.branches.forEachIndexed { branchIndex, branch ->
+                val y = top + branchIndex * 38f + 15f
+                val start = leftRail + 35f
+                val end = coilX - 42f
+                c.drawLine(leftRail, y, start, y, wire)
+                if (branch.isEmpty()) c.drawLine(start, y, end, y, wire)
                 else {
-                    val gap=max(90f,(end-start)/(branch.size+1))
-                    branch.forEachIndexed { ci,ins ->
-                        val x=start+gap*(ci+1)
-                        c.drawLine(if(ci==0) start else x-gap/2f,y,x-15f,y,rail)
-                        drawContact(c,x,y,ins)
-                        c.drawLine(x+15f,y,if(ci==branch.lastIndex) end else x+gap/2f,y,rail)
+                    val gap = max(96f, (end - start) / (branch.size + 1))
+                    branch.forEachIndexed { contactIndex, ins ->
+                        val x = start + gap * (contactIndex + 1)
+                        c.drawLine(if (contactIndex == 0) start else x - gap / 2f, y, x - 15f, y, wire)
+                        drawContact(c, x, y, ins)
+                        c.drawLine(x + 15f, y, if (contactIndex == branch.lastIndex) end else x + gap / 2f, y, wire)
                     }
-                    c.drawLine(start+gap*branch.size,y,end,y,rail)
+                    c.drawLine(start + gap * branch.size, y, end, y, wire)
                 }
-                c.drawLine(end,y,end,center,rail)
+                c.drawLine(start, y, start, center, wire)
+                c.drawLine(end, y, end, center, wire)
             }
-            c.drawLine(coilX-42f,center,coilX-22f,center,rail)
-            rung.output?.let { drawCoil(c,coilX,center,it) } ?: run {
-                c.drawRect(coilX-18f,center-20f,coilX+18f,center+20f,functionPaint)
-                c.drawText("NO OUT",coilX-31f,center+5f,small)
+            c.drawLine(coilX - 42f, center, coilX - 22f, center, wire)
+            rung.output?.let { drawCoil(c, coilX, center, it) } ?: run {
+                c.drawRect(coilX - 18f, center - 19f, coilX + 18f, center + 19f, block)
+                c.drawText("—", coilX - 8f, center + 5f, labelText)
             }
-            c.drawLine(coilX+22f,center,right,center,rail)
-            c.drawText("Step ${rung.step}",leftRail,top+(count-1)*44f+42f,small)
+            c.drawLine(coilX + 22f, center, right, center, wire)
+            c.drawText("Step ${rung.step}", leftRail, top + (branchCount - 1) * 38f + 48f, labelText)
         }
+
         if (extras.isNotEmpty()) {
-            val y0=130f+rungs.size*rungHeight
-            c.drawText("FUNCTION / CONTROL INSTRUCTIONS (not contacts)",24f,y0,title)
-            extras.forEachIndexed { i,ins ->
-                val x=24f+(i%4)*270f
-                val y=y0+28f+(i/4)*72f
-                c.drawRoundRect(x,y,x+248f,y+54f,8f,8f,functionPaint)
-                c.drawText("${ins.step} ${ins.mnemonic} ${ins.operands}".take(34),x+10f,y+22f,text)
-                if(ins.comment.isNotBlank()) c.drawText(ins.comment.take(30),x+10f,y+43f,small)
+            val y0 = 110f + rungs.size * rungHeight
+            c.drawText("INSTRUCTION / FUNCTION BLOCKS", 22f, y0, title)
+            extras.forEachIndexed { i, ins ->
+                val x = 22f + (i % 4) * 285f
+                val y = y0 + 16f + (i / 4) * 78f
+                c.drawRoundRect(x, y, x + 265f, y + 61f, 3f, 3f, block)
+                c.drawText("${ins.step}  ${ins.mnemonic}  ${ins.operands}".take(35), x + 9f, y + 24f, functionText)
+                if (ins.comment.isNotBlank()) c.drawText(fit(ins.comment, x + 9f, x + 250f), x + 9f, y + 46f, commentText)
             }
         }
         c.restore()
     }
 
-    private fun drawContact(c:Canvas,x:Float,y:Float,ins:PlcInstruction) {
-        val op=ins.mnemonic.uppercase()
-        c.drawLine(x-13f,y-18f,x-13f,y+18f,contact)
-        c.drawLine(x+13f,y-18f,x+13f,y+18f,contact)
-        if(op in setOf("LDI","ANI","ORI","LDFI","ANDFI","ORFI")) c.drawLine(x-19f,y+22f,x+19f,y-22f,contact)
-        val device=ins.operands.ifBlank{"?"}.take(18)
-        c.drawText(device,x-text.measureText(device)/2f,y-30f,text)
-        c.drawText(if(op in setOf("LDP","LDF","ANDP","ANDF","ORP","ORF")) "${op}*" else op,x-24f,y+42f,small)
+    private fun fit(value: String, left: Float, right: Float): String {
+        var out = value.replace('\n', ' ')
+        while (out.isNotEmpty() && commentText.measureText(out) > right - left) out = out.dropLast(1)
+        return if (out.length < value.length) out.trimEnd() + "…" else out
     }
-    private fun drawCoil(c:Canvas,x:Float,y:Float,ins:PlcInstruction) {
-        val r=20f
-        val p=Path().apply {
-            moveTo(x-r,y-r); cubicTo(x-r-14f,y-5f,x-r-14f,y+5f,x-r,y+r)
-            moveTo(x+r,y-r); cubicTo(x+r+14f,y-5f,x+r+14f,y+5f,x+r,y+r)
+
+    private fun drawContact(c: Canvas, x: Float, y: Float, ins: PlcInstruction) {
+        val op = ins.mnemonic.uppercase()
+        c.drawLine(x - 12f, y - 17f, x - 12f, y + 17f, contact)
+        c.drawLine(x + 12f, y - 17f, x + 12f, y + 17f, contact)
+        if (op in setOf("LDI","ANI","ORI","LDFI","ANDFI","ORFI")) c.drawLine(x - 18f, y + 20f, x + 18f, y - 20f, contact)
+        val device = ins.operands.ifBlank { "?" }.take(18)
+        c.drawText(device, x - deviceText.measureText(device) / 2f, y - 25f, deviceText)
+        c.drawText(op, x - 19f, y + 38f, labelText)
+        if (ins.comment.isNotBlank()) {
+            val comment = fit(ins.comment, x - 70f, x + 70f)
+            c.drawText(comment, x - commentText.measureText(comment) / 2f, y + 56f, commentText)
         }
-        c.drawPath(p,coil)
-        if(ins.mnemonic=="SET"||ins.mnemonic=="RST") c.drawText(if(ins.mnemonic=="SET")"S" else "R",x-6f,y+6f,text)
-        val device=ins.operands.ifBlank{"?"}.take(18)
-        c.drawText(device,x-text.measureText(device)/2f,y-31f,text)
-        c.drawText(ins.mnemonic,x-23f,y+43f,small)
     }
-    override fun onTouchEvent(e:MotionEvent):Boolean {
-        gestures.onTouchEvent(e); scaleDetector.onTouchEvent(e)
-        when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { lastX=e.x; lastY=e.y; dragging=true }
-            MotionEvent.ACTION_MOVE -> if(dragging&&!scaleDetector.isInProgress) {
-                offsetX+=e.x-lastX; offsetY+=e.y-lastY; lastX=e.x; lastY=e.y; invalidate()
+
+    private fun drawCoil(c: Canvas, x: Float, y: Float, ins: PlcInstruction) {
+        val radius = 19f
+        val path = Path().apply {
+            moveTo(x - radius, y - radius)
+            cubicTo(x - radius - 13f, y - 5f, x - radius - 13f, y + 5f, x - radius, y + radius)
+            moveTo(x + radius, y - radius)
+            cubicTo(x + radius + 13f, y - 5f, x + radius + 13f, y + 5f, x + radius, y + radius)
+        }
+        c.drawPath(path, coil)
+        if (ins.mnemonic == "SET" || ins.mnemonic == "RST") c.drawText(if (ins.mnemonic == "SET") "S" else "R", x - 6f, y + 6f, deviceText)
+        val device = ins.operands.ifBlank { "?" }.take(18)
+        c.drawText(device, x - deviceText.measureText(device) / 2f, y - 27f, deviceText)
+        c.drawText(ins.mnemonic, x - 20f, y + 39f, labelText)
+        if (ins.comment.isNotBlank()) {
+            val comment = fit(ins.comment, x - 95f, x + 95f)
+            c.drawText(comment, x - commentText.measureText(comment) / 2f, y + 57f, commentText)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        gestures.onTouchEvent(e)
+        scaleDetector.onTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { lastX = e.x; lastY = e.y; dragging = true }
+            MotionEvent.ACTION_MOVE -> if (dragging && !scaleDetector.isInProgress) {
+                offsetX += e.x - lastX
+                offsetY += e.y - lastY
+                lastX = e.x; lastY = e.y
+                invalidate()
             }
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> dragging=false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dragging = false
         }
         return true
     }
