@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         })
         contentArea = FrameLayout(this).apply { setBackgroundColor(panel) }
         workspace = TextView(this).apply {
-            text = "No PLC program opened.\n\n1. Export the PLC program from Mitsubishi GX Works as CSV, TXT, LST or IL.\n2. Tap OPEN FILE and select the exported file.\n3. View the instruction list or Ladder diagram.\n\nNative .GXW/.GX3 project decoding is not implemented yet."
+            text = "Open a native .GXW project or a CSV/TXT/LST/IL instruction export.\n\nGXW project container and program tree inspection are supported in this build. Native POU instruction decoding and verified Ladder rendering are being developed."
             setTextColor(Color.LTGRAY)
             textSize = 14f
             setLineSpacing(5f, 1f)
