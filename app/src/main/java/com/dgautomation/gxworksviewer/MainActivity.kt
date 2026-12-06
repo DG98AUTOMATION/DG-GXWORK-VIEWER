@@ -164,93 +164,136 @@ class MainActivity : Activity() {
         }
     }
 
+    private data class ProjectTreeGroup(val title: String, val files: List<GxwProjectFile>)
+
+    private fun projectGroups(project: GxwProject): List<ProjectTreeGroup> {
+        val remaining = project.files.toMutableList()
+        val groups = mutableListOf<ProjectTreeGroup>()
+        fun take(title: String, predicate: (GxwProjectFile) -> Boolean) {
+            val matched = remaining.filter(predicate)
+            if (matched.isNotEmpty()) {
+                groups.add(ProjectTreeGroup(title, matched))
+                remaining.removeAll(matched.toSet())
+            }
+        }
+        // Build the tree from objects actually present in the GXW index. Never
+        // synthesize missing folders or pretend every project has every object type.
+        take("PROGRAMS", { it.name.endsWith(".Program.pou", true) })
+        take("PARAMETERS", { it.name.contains("parameter", true) || it.name.contains("param", true) })
+        take("LABELS", { it.name.contains("label", true) })
+        take("DEVICE / MEMORY", { it.name.contains("device", true) || it.name.contains("memory", true) })
+        take("COMMENTS", { it.name.contains("comment", true) })
+        take("NETWORK / MODULE", {
+            it.name.contains("network", true) || it.name.contains("module", true) ||
+                it.name.contains("ethernet", true) || it.name.contains("cc-link", true)
+        })
+        if (remaining.isNotEmpty()) groups.add(ProjectTreeGroup("OTHER PROJECT OBJECTS", remaining))
+        return groups
+    }
+
     private fun showGxwProject() {
         val project = gxwProject ?: return
         projectPane.removeAllViews()
+        projectPane.orientation = LinearLayout.VERTICAL
         projectPane.addView(TextView(this).apply {
-            text = "PROJECT TREE"; setTextColor(Color.rgb(35, 55, 75)); textSize = 11f
+            text = "PROJECT TREE"
+            setTextColor(Color.rgb(35, 55, 75)); textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(4, 4, 4, 10)
+            setPadding(5, 7, 4, 9)
+            setBackgroundColor(Color.rgb(215, 222, 230))
         })
-        projectPane.addView(TextView(this).apply {
-            text = project.name; setTextColor(Color.rgb(30, 40, 50)); textSize = 12f
+        val rootNode = TextView(this).apply {
+            text = "▾  ${project.name}"
+            setTextColor(Color.rgb(25, 45, 65)); textSize = 12f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(4, 4, 4, 8)
-        })
-        project.programs.forEach { item ->
-            val programName = item.name.removeSuffix(".Program.pou")
-            projectPane.addView(makeButton(programName) {
-                try {
-                    parsed = GxwNativeLadderDecoder.decode(item.data)
-                    currentFile = item.name
-                    status.text = "GXW LADDER  •  $programName  •  ${parsed.size} RECORDS"
-                    showLadder()
-                } catch (e: Exception) {
-                    status.text = "GXW LADDER DECODE ERROR"
-                    showText("Could not decode native Ladder for $programName.\\n\\n${e.message ?: "Unknown format error"}")
-                }
-            }, LinearLayout.LayoutParams(-1, 42).apply { bottomMargin = 4 })
+            setPadding(5, 10, 3, 8)
         }
-        contentArea.removeAllViews()
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(14, 14, 14, 18)
-            setBackgroundColor(panel)
-        }
-        list.addView(TextView(this).apply {
-            text = "GX WORKS PROJECT\nPROJECT: ${project.name}\nCPU: ${project.cpu}\nPROGRAMS: ${project.programs.size}"
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setLineSpacing(5f, 1f)
-            setPadding(2, 2, 2, 16)
-        })
-        list.addView(TextView(this).apply {
-            text = "SELECT A PROGRAM TO OPEN ITS NATIVE LADDER"
-            setTextColor(cyan)
-            textSize = 12f
-            setPadding(2, 8, 2, 10)
-        })
-        project.programs.forEachIndexed { index, item ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, 4, 0, 8)
+        projectPane.addView(rootNode)
+        val groups = projectGroups(project)
+        groups.forEach { group ->
+            val groupHeader = TextView(this).apply {
+                text = "▾  ${group.title}  (${group.files.size})"
+                setTextColor(Color.rgb(45, 65, 85)); textSize = 10f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(12, 9, 3, 7)
+                setBackgroundColor(Color.rgb(225, 230, 236))
             }
-            row.addView(TextView(this).apply {
-                text = "${index + 1}. ${item.name.removeSuffix(".Program.pou")}  •  ${item.size} bytes"
-                setTextColor(Color.LTGRAY)
-                textSize = 13f
-                setPadding(2, 4, 2, 5)
-            })
-            row.addView(makeButton("OPEN LADDER  •  ${item.name.removeSuffix(".Program.pou")}") {
-                try {
-                    parsed = GxwNativeLadderDecoder.decode(item.data)
-                    currentFile = item.name
-                    status.text = "GXW LADDER • ${item.name.removeSuffix(".Program.pou")} • ${parsed.size} RECORDS"
-                    showLadder()
-                } catch (e: Exception) {
-                    status.text = "GXW LADDER DECODE ERROR"
-                    showText("Could not decode native Ladder for ${item.name}.\n\n${e.message ?: "Unknown format error"}")
+            val children = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            group.files.forEach { item ->
+                val isProgram = item.name.endsWith(".Program.pou", true)
+                val displayName = item.name.removeSuffix(".Program.pou")
+                val node = TextView(this).apply {
+                    text = (if (isProgram) "▣  " else "▤  ") + displayName
+                    setTextColor(if (isProgram) Color.rgb(20, 70, 130) else Color.rgb(55, 65, 75))
+                    textSize = 10.5f
+                    setPadding(22, 8, 4, 8)
+                    isClickable = true
+                    setOnClickListener {
+                        if (isProgram) openProjectObject(item)
+                        else showProjectObject(item)
+                    }
                 }
-            }, LinearLayout.LayoutParams(-1, 48))
-            row.addView(makeButton("VIEW DECODED INSTRUCTIONS") {
-                try {
-                    parsed = GxwNativeLadderDecoder.decode(item.data)
-                    currentFile = item.name
-                    status.text = "GXW PROGRAM • ${parsed.size} RECORDS"
-                    showInstructionList()
-                } catch (e: Exception) {
-                    showText("Could not decode native program: ${e.message ?: "Unknown format error"}")
-                }
-            }, LinearLayout.LayoutParams(-1, 44))
-            list.addView(row)
+                children.addView(node)
+            }
+            groupHeader.setOnClickListener {
+                children.visibility = if (children.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                groupHeader.text = (if (children.visibility == View.VISIBLE) "▾  " else "▸  ") +
+                    "${group.title}  (${group.files.size})"
+            }
+            projectPane.addView(groupHeader)
+            projectPane.addView(children)
         }
-        list.addView(TextView(this).apply {
-            text = "PROJECT OBJECTS: ${project.files.size}  •  CONTAINER DATA: ${project.rawProjectData / 1024} KB"
-            setTextColor(Color.GRAY)
-            textSize = 11f
-            setPadding(2, 14, 2, 6)
+
+        contentArea.removeAllViews()
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 16, 18, 16)
+            setBackgroundColor(Color.WHITE)
+        }
+        summary.addView(TextView(this).apply {
+            text = project.name
+            setTextColor(Color.rgb(35, 55, 75)); textSize = 19f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        contentArea.addView(ScrollView(this).apply { addView(list) }, FrameLayout.LayoutParams(-1, -1))
+        summary.addView(TextView(this).apply {
+            text = "CPU: ${project.cpu}\nPROJECT OBJECTS: ${project.files.size}\nPROGRAMS: ${project.programs.size}\n\nChọn từng nhánh trong cây PROJECT để mở chương trình hoặc xem thông tin đối tượng."
+            setTextColor(Color.rgb(55, 65, 75)); textSize = 13f
+            setLineSpacing(5f, 1f); setPadding(0, 12, 0, 0)
+        })
+        contentArea.addView(summary, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun openProjectObject(item: GxwProjectFile) {
+        val programName = item.name.removeSuffix(".Program.pou")
+        try {
+            parsed = GxwNativeLadderDecoder.decode(item.data)
+            currentFile = item.name
+            status.text = "GXW LADDER • $programName • ${parsed.size} RECORDS"
+            showLadder()
+        } catch (e: Exception) {
+            status.text = "GXW LADDER DECODE ERROR"
+            showText("Could not decode native Ladder for $programName.\n\n${e.message ?: "Unknown format error"}")
+        }
+    }
+
+    private fun showProjectObject(item: GxwProjectFile) {
+        val bytes = item.data
+        val printable = if (bytes.isNotEmpty()) {
+            bytes.toString(Charsets.UTF_8).filter { it == '\n' || it == '\r' || it == '\t' || it >= ' ' }
+                .take(5000).trim()
+        } else ""
+        val details = buildString {
+            append("PROJECT OBJECT\n\n")
+            append("Name: ${item.name}\n")
+            append("Object ID: ${item.id}\n")
+            append("Type: ${item.extension}\n")
+            append("Size: ${item.size} bytes\n\n")
+            append("This object is present in the GXW project index.")
+            if (printable.isNotBlank()) append("\n\nTEXT PREVIEW\n").append(printable)
+            else append("\n\nNo readable text preview is available for this binary object.")
+        }
+        status.text = "PROJECT OBJECT • ${item.name}"
+        showText(details)
     }
 
     private fun showInstructionList() {
