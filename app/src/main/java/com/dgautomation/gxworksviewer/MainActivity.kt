@@ -42,94 +42,61 @@ class MainActivity : Activity() {
     private fun render() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+            setBackgroundColor(Color.rgb(214, 219, 225))
         }
+        // Compact GX Works2-style title bar. Keep only project open; remove desktop menu/tool strips.
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 2, 12, 2)
-            setBackgroundColor(Color.rgb(23, 37, 62))
+            setPadding(10, 0, 8, 0)
+            setBackgroundColor(Color.rgb(44, 72, 105))
             addView(TextView(this@MainActivity).apply {
-                text = "DG  GX WORKS VIEWER"
-                setTextColor(Color.WHITE); textSize = 17f
+                text = "DG GX Works Viewer"
+                setTextColor(Color.WHITE); textSize = 16f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, 42, 1f))
-            addView(TextView(this@MainActivity).apply {
-                text = "MITSUBISHI PLC  •  MOBILE"
-                setTextColor(cyan); textSize = 10f
-                gravity = Gravity.CENTER_VERTICAL
-            })
-        })
-        val menuStrip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(5, 0, 5, 0)
-            setBackgroundColor(Color.rgb(226, 232, 240))
-        }
-        listOf("File", "Edit", "View", "Project", "PLC", "Debug", "Tools", "Window", "Help").forEach { label ->
-            menuStrip.addView(TextView(this).apply {
-                text = label; setTextColor(Color.rgb(30, 41, 59))
-                textSize = 11f; gravity = Gravity.CENTER
-                setPadding(10, 0, 10, 0)
-            }, LinearLayout.LayoutParams(-2, 32))
-        }
-        root.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(menuStrip)
-        })
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(6, 5, 6, 5)
-            setBackgroundColor(Color.rgb(203, 213, 225))
-        }
-        toolbar.addView(makeButton("OPEN FILE") { openFile() },
-            LinearLayout.LayoutParams(104, 42).apply { marginEnd = 6 })
-        toolbar.addView(makeButton("INSTRUCTION LIST") { showInstructionList() },
-            LinearLayout.LayoutParams(142, 42).apply { marginEnd = 6 })
-        toolbar.addView(makeButton("LADDER VIEW") { showLadder() },
-            LinearLayout.LayoutParams(116, 42).apply { marginEnd = 6 })
-        root.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(toolbar)
+            addView(makeButton("OPEN") { openFile() }, LinearLayout.LayoutParams(76, 34))
         })
         status = TextView(this).apply {
-            text = "READY  •  OPEN A GX WORKS PROJECT OR INSTRUCTION EXPORT"
-            setTextColor(cyan); textSize = 10f
-            setPadding(10, 5, 10, 5)
-            setBackgroundColor(Color.rgb(30, 41, 59))
+            text = "READY  •  OPEN GX WORKS PROJECT"
+            setTextColor(Color.rgb(35, 55, 75)); textSize = 10f
+            setPadding(9, 4, 9, 4)
+            setBackgroundColor(Color.rgb(230, 234, 239))
         }
         val workArea = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(bg)
+            setBackgroundColor(Color.rgb(190, 197, 205))
         }
         projectPane = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 8, 8, 8)
-            setBackgroundColor(Color.rgb(30, 41, 59))
+            setPadding(5, 5, 5, 5)
+            setBackgroundColor(Color.rgb(235, 238, 242))
             addView(TextView(this@MainActivity).apply {
-                text = "PROJECT"; setTextColor(cyan); textSize = 11f
+                text = "PROJECT"
+                setTextColor(Color.rgb(35, 55, 75)); textSize = 11f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(4, 4, 4, 8)
+                setPadding(5, 5, 4, 9)
+                setBackgroundColor(Color.rgb(215, 222, 230))
             })
             addView(TextView(this@MainActivity).apply {
-                text = "No project loaded"; setTextColor(Color.LTGRAY)
-                textSize = 11f; setPadding(4, 4, 4, 4)
+                text = "No project loaded"; setTextColor(Color.DKGRAY)
+                textSize = 11f; setPadding(7, 8, 4, 4)
             })
         }
         workArea.addView(ScrollView(this).apply {
-            isFillViewport = true; addView(projectPane)
-        }, LinearLayout.LayoutParams(154, -1))
+            isFillViewport = true
+            addView(projectPane)
+        }, LinearLayout.LayoutParams(148, -1))
         workArea.addView(View(this).apply {
-            setBackgroundColor(Color.rgb(71, 85, 105))
+            setBackgroundColor(Color.rgb(150, 158, 168))
         }, LinearLayout.LayoutParams(1, -1))
-        contentArea = FrameLayout(this).apply { setBackgroundColor(panel) }
+        contentArea = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         workspace = TextView(this).apply {
-            text = "Open a native .GXW project or a CSV/TXT/LST/IL instruction export.\n\nThe project tree appears on the left. Select a program, then open its Ladder or instruction list."
-            setTextColor(Color.LTGRAY); textSize = 13f
-            setLineSpacing(4f, 1f); setPadding(12, 12, 12, 16)
-            setBackgroundColor(panel)
+            text = "Mở project GX Works2 ở nút OPEN.\n\nChọn chương trình trong cây PROJECT để xem Ladder."
+            setTextColor(Color.rgb(45, 55, 65)); textSize = 13f
+            setLineSpacing(4f, 1f); setPadding(14, 14, 14, 16)
+            setBackgroundColor(Color.WHITE)
         }
         contentArea.addView(ScrollView(this).apply { addView(workspace) },
             FrameLayout.LayoutParams(-1, -1))
@@ -140,11 +107,11 @@ class MainActivity : Activity() {
     }
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
-        text = label; textSize = 11f; isAllCaps = false
-        minHeight = 42; minimumHeight = 42
-        setPadding(8, 0, 8, 0)
+        text = label; textSize = 10f; isAllCaps = false
+        minHeight = 32; minimumHeight = 32
+        setPadding(6, 0, 6, 0)
         setTextColor(Color.WHITE)
-        setBackgroundColor(Color.rgb(8, 116, 150))
+        setBackgroundColor(Color.rgb(67, 95, 125))
         setOnClickListener { action() }
     }
 
@@ -164,7 +131,7 @@ class MainActivity : Activity() {
             textSize = 13f
             setLineSpacing(4f, 1f)
             setPadding(14, 14, 14, 18)
-            setBackgroundColor(panel)
+            setBackgroundColor(Color.WHITE)
         }
         contentArea.addView(ScrollView(this).apply { addView(workspace) }, FrameLayout.LayoutParams(-1, -1))
     }
@@ -201,12 +168,12 @@ class MainActivity : Activity() {
         val project = gxwProject ?: return
         projectPane.removeAllViews()
         projectPane.addView(TextView(this).apply {
-            text = "PROJECT TREE"; setTextColor(cyan); textSize = 11f
+            text = "PROJECT TREE"; setTextColor(Color.rgb(35, 55, 75)); textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(4, 4, 4, 10)
         })
         projectPane.addView(TextView(this).apply {
-            text = project.name; setTextColor(Color.WHITE); textSize = 12f
+            text = project.name; setTextColor(Color.rgb(30, 40, 50)); textSize = 12f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(4, 4, 4, 8)
         })
@@ -287,7 +254,7 @@ class MainActivity : Activity() {
     }
 
     private fun showInstructionList() {
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         if (parsed.isEmpty()) {
             showText("No instructions found.\n\nSupported inputs: Mitsubishi GX Works CSV/TXT/LST/IL text exports. Check that the selected file contains instruction-list data.")
             return
