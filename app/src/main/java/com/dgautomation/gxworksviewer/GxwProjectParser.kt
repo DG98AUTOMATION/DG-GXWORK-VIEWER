@@ -147,7 +147,7 @@ object GxwProjectParser {
         val nestedBytes = outer["_hdb"] ?: error("GXW project database (_hdb) is missing")
         val inner = CompoundDocument(nestedBytes).streams()
         val name = projectXml?.let { findXmlText(it, "szName") } ?: "GXW Project"
-        val cpu = inner.values.asSequence().mapNotNull { findUtf16Token(it, "Q[A-Z0-9]{3,}CPU") }.firstOrNull() ?: "CPU not identified"
+        val cpu = inner.values.asSequence().mapNotNull { findCpuToken(it) }.firstOrNull() ?: "CPU not identified"
         val files = parseFileIndex(listXml, inner)
         val programs = files.filter { it.name.endsWith(".Program.pou", true) }
         return GxwProject(name, cpu, files, programs, nestedBytes.size)
@@ -174,8 +174,10 @@ object GxwProjectParser {
         val text = bytes.toString(Charsets.UTF_8)
         return Regex("<$tag>(.*?)</$tag>", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)
     }
-    private fun findUtf16Token(bytes: ByteArray, pattern: String): String? {
-        val text = bytes.toString(Charsets.UTF_16LE)
-        return Regex(pattern).find(text)?.value
+    private fun findCpuToken(bytes: ByteArray): String? {
+        val ascii = bytes.toString(Charsets.ISO_8859_1)
+        Regex("Q[A-Z0-9]{3,}CPU").find(ascii)?.value?.let { return it }
+        val wide = bytes.toString(Charsets.UTF_16LE)
+        return Regex("Q[A-Z0-9]{3,}CPU").find(wide)?.value
     }
 }
