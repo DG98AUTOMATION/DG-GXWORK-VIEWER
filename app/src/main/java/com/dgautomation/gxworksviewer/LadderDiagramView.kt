@@ -9,7 +9,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import kotlin.math.max
+import kotlin.math.max\nimport kotlin.math.min
 
 /** GX Works2-inspired bright Ladder canvas with rung/device comments. */
 class LadderDiagramView(context: Context) : View(context) {
@@ -54,9 +54,26 @@ class LadderDiagramView(context: Context) : View(context) {
     })
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            scale = 1f; offsetX = 0f; offsetY = 0f; invalidate(); return true
+            fitToView(); return true
         }
     })
+
+    fun zoomIn() { scale = (scale * 1.2f).coerceAtMost(3.2f); invalidate() }
+    fun zoomOut() { scale = (scale / 1.2f).coerceAtLeast(0.35f); invalidate() }
+    fun resetZoom() { scale = 1f; offsetX = 0f; offsetY = 0f; invalidate() }
+
+    /** Fit the complete Ladder drawing into the available viewport without clipping. */
+    fun fitToView() {
+        if (width <= 0 || height <= 0) return
+        val contentHeight = 112f + rungs.size * rungHeight +
+            if (extras.isEmpty()) 30f else 150f + ((extras.size + 3) / 4) * 78f
+        val sx = (width - 24f) / contentWidth
+        val sy = (height - 24f) / contentHeight
+        scale = minOf(sx, sy, 1f).coerceIn(0.22f, 3.2f)
+        offsetX = (width - contentWidth * scale) / 2f
+        offsetY = 12f
+        invalidate()
+    }
 
     fun setInstructions(value: List<PlcInstruction>) {
         instructions = value
