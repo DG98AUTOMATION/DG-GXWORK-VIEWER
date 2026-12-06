@@ -6,7 +6,7 @@ import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 
-data class GxwProjectFile(val id: Int, val name: String, val size: Int, val extension: String)
+data class GxwProjectFile(val id: Int, val name: String, val size: Int, val extension: String, val data: ByteArray = ByteArray(0))
 data class GxwProject(
     val name: String,
     val cpu: String,
@@ -188,7 +188,7 @@ object GxwProjectParser {
                         val data = streams[itemId.toString()]
                         result.add(GxwProjectFile(
                             itemId, itemName, data?.size ?: 0,
-                            itemName.substringAfterLast('.', "")
+                            itemName.substringAfterLast('.', ""), data ?: ByteArray(0)
                         ))
                     }
                     inProjectData = false
